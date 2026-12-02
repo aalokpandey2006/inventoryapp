@@ -12,7 +12,7 @@
     const CHATBOT_CONFIG = { // 'smart_nlp' or 'gemini_llm'
         storageKeyHistory: 'worksync_ai_chat_history',
     };
-    
+
     const state = {
         isOpen: false,
         isBusy: false,
@@ -464,11 +464,12 @@
                 console.warn('Auto member add check:', err);
             }
 
-            // Generate dateStr for today (e.g. THU 27)
+            // Generate local dateStr for today (e.g. SAT 28) and local YYYY-MM-DD
             const now = new Date();
             const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
             const defaultDateStr = `${daysOfWeek[now.getDay()]} ${now.getDate()}`;
             const dateStr = params.dateStr || defaultDateStr;
+            const localIsoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
             // --- UPSERT: check if an entry already exists for this member + date + category ---
             let existingDocId = null;
@@ -521,6 +522,9 @@
                 const newLog = {
                     memberName,
                     dateStr,
+                    isoDate: localIsoDate,
+                    year: now.getFullYear(),
+                    month: now.getMonth(),
                     name: taskName,
                     wageCategory,
                     hours,
@@ -885,28 +889,44 @@ If a critical value is missing (such as name or hours), return null for that pro
                                 const now = new Date();
                                 const daysOfWeek = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
                                 const gridDateStr = `${daysOfWeek[now.getDay()]} ${now.getDate()}`;
-                                const todayStr = now.toISOString().split('T')[0];
+                                const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-                                const trackerTaskDoc = {
-                                    memberName: logEntry.name,
-                                    dateStr: gridDateStr,
-                                    isoDate: todayStr,
-                                    name: logEntry.task,
-                                    wageCategory: wageCategory,
-                                    hours: logEntry.hours,
-                                    hasVehicle: wageCategory === 'delivery',
-                                    commissionAmount: 0,
-                                    calculatedCost: calculatedCost,
-                                    status: 'Completed',
-                                    paymentStatus: 'pending',
-                                    createdAt: Date.now(),
-                                    updatedAt: Date.now()
-                                };
+                                // Avoid duplicate identical entries on the same day
+                                const existingDupSnap = await db.collection('tracker_tasks')
+                                    .where('memberName', '==', logEntry.name)
+                                    .where('dateStr', '==', gridDateStr)
+                                    .where('wageCategory', '==', wageCategory)
+                                    .get();
+                                const hasIdentical = existingDupSnap.docs.some(d => {
+                                    const data = d.data();
+                                    return (data.name || '').trim().toLowerCase() === logEntry.task.toLowerCase()
+                                        && (parseFloat(data.hours) || 0) === logEntry.hours;
+                                });
 
-                                logEntry.wageCategory = wageCategory;
-                                logEntry.calculatedCost = calculatedCost;
+                                if (!hasIdentical) {
+                                    const trackerTaskDoc = {
+                                        memberName: logEntry.name,
+                                        dateStr: gridDateStr,
+                                        isoDate: todayStr,
+                                        year: now.getFullYear(),
+                                        month: now.getMonth(),
+                                        name: logEntry.task,
+                                        wageCategory: wageCategory,
+                                        hours: logEntry.hours,
+                                        hasVehicle: wageCategory === 'delivery',
+                                        commissionAmount: 0,
+                                        calculatedCost: calculatedCost,
+                                        status: 'completed',
+                                        paymentStatus: 'pending',
+                                        createdAt: Date.now(),
+                                        updatedAt: Date.now()
+                                    };
 
-                                await db.collection('tracker_tasks').add(trackerTaskDoc);
+                                    logEntry.wageCategory = wageCategory;
+                                    logEntry.calculatedCost = calculatedCost;
+
+                                    await db.collection('tracker_tasks').add(trackerTaskDoc);
+                                }
                                 // Note: We NEVER add to tracker_members here! Existing members only.
                             }
                             savedLogs.push(logEntry);
@@ -943,42 +963,9 @@ If a critical value is missing (such as name or hours), return null for that pro
         },
 
         initRealtimeDashboard() {
-            const period1Dashboard = document.getElementById("period1-salary");
-            const period2Dashboard = document.getElementById("period2-salary");
-            const CURRENCY_MULTIPLIER = 25; // ₹25 per hour standard multiplier
-
-            if (typeof db === 'undefined') return;
-
-            db.collection("hours_logs").orderBy("timestamp", "asc").onSnapshot((snapshot) => {
-                let period1Total = 0;
-                let period2Total = 0;
-
-                snapshot.forEach((doc) => {
-                    const log = doc.data();
-                    if (log.hours) {
-                        const logDate = log.timestamp && typeof log.timestamp.toDate === 'function' 
-                            ? log.timestamp.toDate() 
-                            : new Date(log.dateString || Date.now());
-                        const dateDay = logDate.getDate();
-                        const accruedSalary = Number(log.hours) * CURRENCY_MULTIPLIER;
-
-                        if (dateDay >= 1 && dateDay <= 15) {
-                            period1Total += accruedSalary;
-                        } else {
-                            period2Total += accruedSalary;
-                        }
-                    }
-                });
-
-                if (period1Dashboard) {
-                    period1Dashboard.textContent = `₹${period1Total.toFixed(2)}`;
-                }
-                if (period2Dashboard) {
-                    period2Dashboard.textContent = `₹${period2Total.toFixed(2)}`;
-                }
-            }, (error) => {
-                console.warn('Hours logs snapshot listener notice:', error);
-            });
+            // Half-month salary cards (#period1-salary, #period2-salary) are now
+            // calculated and rendered directly by renderWagesTable() in script.js
+            // from tracker_tasks so they stay 100% consistent with Total Wages.
         }
     };
 

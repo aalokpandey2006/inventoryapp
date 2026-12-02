@@ -52,6 +52,11 @@
                     <li class="nav-item" data-section="wages" id="nav-wages" style="display: none;">
                         <span class="nav-label">Wages Dashboard</span>
                     </li>
+                    <!-- Member Payments nav item temporarily commented out
+                    <li class="nav-item" data-section="member-payments" id="nav-member-payments" style="display: none;">
+                        <span class="nav-label">Member Payments</span>
+                    </li>
+                    -->
                 </ul>
             </div>
             <div class="sidebar-footer">
@@ -246,8 +251,7 @@
                     <div class="grid-navigation">
                         <button class="btn-stepper" id="prevMonthBtn" title="Previous Month">&#8592;</button>
                         <span class="date-range-label" id="dateRangeLabel"
-                            style="font-weight: 700; font-size: 0.95rem; color: var(--primary-color); min-width: 120px; text-align: center;">July
-                            2026</span>
+                            style="font-weight: 700; font-size: 0.95rem; color: var(--primary-color); min-width: 120px; text-align: center;">Loading...</span>
                         <button class="btn-stepper" id="nextMonthBtn" title="Next Month">&#8594;</button>
                         <button class="btn-today" id="currentMonthBtn" title="Go to today's month">Today</button>
                     </div>
@@ -290,8 +294,8 @@
                 </div>
 
                 <!-- Calendar Work Grid -->
-                <div class="grid-scroll-container" style="overflow-x: auto; max-width: 100%;">
-                    <table class="calendar-grid-table" style="min-width: 800px;">
+                <div class="grid-scroll-container">
+                    <table class="calendar-grid-table">
                         <thead>
                             <tr id="gridHeaderRow">
                                 <th>Date</th>
@@ -358,12 +362,20 @@
                 </div>
                 <div class="tracker-dashboard">
                     <div class="dashboard-controls"
-                        style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
+                        style="display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 1.5rem;">
                         <div class="filter-group">
                             <span class="filter-label">Period:</span>
                             <select id="wagesPeriodFilter" class="select-filter">
                                 <!-- Populated dynamically by JS -->
                             </select>
+                        </div>
+                        <div class="filter-group">
+                            <label class="toggle-label"
+                                style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; font-size: 0.85rem; color: var(--text-secondary); margin: 0;">
+                                <input type="checkbox" id="wagesHideZeroToggle" checked
+                                    style="width: auto; cursor: pointer; accent-color: var(--accent-color);">
+                                <span>Hide ₹0 entries</span>
+                            </label>
                         </div>
                     </div>
 
@@ -412,6 +424,34 @@
 
                         <div>
                             <div
+                                style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                                <h3 style="color: var(--text-primary); font-size: 1.1rem; margin: 0;">All-Time Wage
+                                    Balances (Earned, Paid &amp; Due)</h3>
+                                <span style="font-size: 0.8rem; color: var(--text-secondary);">Carries across all
+                                    months; period controls above apply to work reports only.</span>
+                            </div>
+                            <div id="wagesAmbiguousNotice"
+                                style="display: none; margin-bottom: 1rem; padding: 0.85rem 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.1); color: var(--text-primary); font-size: 0.85rem;">
+                            </div>
+                            <div class="table-container">
+                                <table id="wagesAllTimeTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Member</th>
+                                            <th>All-Time Earned (₹)</th>
+                                            <th>Paid (₹)</th>
+                                            <th>Wage Due (₹)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="wagesAllTimeBody">
+                                        <!-- Populated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div
                                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
                                 <h3 style="color: var(--text-primary); font-size: 1.1rem; margin: 0;">Detailed Wage Log
                                 </h3>
@@ -443,6 +483,237 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ===========================
+                 MEMBER PAYMENTS SECTION (Temporarily Commented Out)
+                 ===========================
+            <section id="member-payments-section" class="page-section">
+                <div class="warehouse-header"
+                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <div>
+                        <h2 class="warehouse-title">Member Payments</h2>
+                        <p class="warehouse-subtitle">Record wage disbursements, member loans, loan repayments, and
+                            personal expense reimbursements across all months.</p>
+                    </div>
+                    <div class="filter-group" style="min-width: 240px;">
+                        <span id="mpReadOnlyBadge"
+                            style="display: none; padding: 0.25rem 0.6rem; border-radius: 12px; font-size: 0.72rem; font-weight: 600; background: rgba(148, 163, 184, 0.14); color: var(--text-secondary); border: 1px solid var(--border-color);">View
+                            Only</span>
+                        <span class="filter-label">Member:</span>
+                        <select id="memberPaymentMemberSelect" class="select-filter" style="min-width: 190px;">
+                            <option value="">Select Member...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="tracker-dashboard">
+                    <div class="metric-cards"
+                        style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                        <div class="metric-box">
+                            <div class="metric-label">Wages Due</div>
+                            <div class="metric-value" id="mpWagesDue" style="color: var(--primary-color);">₹0.00</div>
+                            <div id="mpWagesMeta"
+                                style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">Earned
+                                ₹0.00 − Paid ₹0.00</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Loan Due</div>
+                            <div class="metric-value" id="mpLoansDue" style="color: var(--warn-color);">₹0.00</div>
+                            <div id="mpLoansMeta"
+                                style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">Lent
+                                ₹0.00 − Repaid ₹0.00</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Expenses Due</div>
+                            <div class="metric-value" id="mpExpensesDue" style="color: var(--accent-color);">₹0.00</div>
+                            <div id="mpExpensesMeta"
+                                style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">Spent
+                                ₹0.00 − Reimbursed ₹0.00</div>
+                        </div>
+                        <div class="metric-box">
+                            <div class="metric-label">Total Owed</div>
+                            <div class="metric-value" id="mpTotalOwed" style="color: var(--text-primary);">₹0.00</div>
+                            <div id="mpTotalMeta"
+                                style="font-size: 0.72rem; color: var(--text-secondary); margin-top: 0.25rem;">All-time
+                                net balance</div>
+                        </div>
+                    </div>
+
+                    <div id="mpAmbiguousWrap"
+                        style="display: none; margin-bottom: 1.5rem; padding: 1rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08);">
+                        <div style="font-weight: 600; color: var(--warn-color); margin-bottom: 0.4rem;">Ambiguous
+                            Historical Work Records</div>
+                        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            These legacy name-only task logs match more than one team member by name and are excluded
+                            until an owner is assigned individually.
+                        </p>
+                        <div id="mpAmbiguousList" style="display: grid; gap: 0.6rem;"></div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 1.75rem;">
+                        <div id="mpRecordCard" class="table-container" style="padding: 1.25rem;">
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                                <div>
+                                    <h3 style="margin: 0; color: var(--text-primary); font-size: 1.05rem;">Record
+                                        Transaction</h3>
+                                    <span style="font-size: 0.78rem; color: var(--text-secondary);">Records money
+                                        transferred elsewhere (no bank transfer initiated).</span>
+                                </div>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" id="mpOpenPayModalBtn" class="btn-primary"
+                                        style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">Record Payment</button>
+                                    <button type="button" id="mpOpenExpenseModalBtn" class="btn-grid-action"
+                                        style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">Log Expense</button>
+                                    <button type="button" id="mpOpenLoanModalBtn" class="btn-grid-action"
+                                        style="padding: 0.45rem 0.85rem; font-size: 0.8rem;">Record Loan</button>
+                                </div>
+                            </div>
+                            <div id="mpReadOnlyNotice"
+                                style="display: none; margin-bottom: 1rem; padding: 0.75rem 1rem; border-radius: 6px; background: rgba(148, 163, 184, 0.1); border: 1px solid var(--border-color); color: var(--text-secondary); font-size: 0.85rem;">
+                                View-only access: Only Super Admins can record new member transactions.
+                            </div>
+                            <form id="memberPaymentForm">
+                                <div
+                                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpKindSelect">Type</label>
+                                        <select id="mpKindSelect" required>
+                                            <option value="wagePayment">Wage Paid (Wages)</option>
+                                            <option value="loan">Member Lent Money (Loan)</option>
+                                            <option value="loanPayment">Loan Repaid to Member</option>
+                                            <option value="expense">Expense Logged</option>
+                                            <option value="expensePayment">Expense Reimbursed</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpAmountInput">Amount (₹)</label>
+                                        <input type="number" id="mpAmountInput" step="0.01" min="0.01"
+                                            placeholder="0.00" required>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpDateInput">Date</label>
+                                        <input type="date" id="mpDateInput" required>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpMethodSelect">Method</label>
+                                        <select id="mpMethodSelect" required>
+                                            <option value="Cash">Cash</option>
+                                            <option value="UPI">UPI</option>
+                                            <option value="Bank Transfer">Bank Transfer</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div id="mpInlineExpenseFields"
+                                    style="display: none; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpExpenseCategorySelect">Expense Category</label>
+                                        <select id="mpExpenseCategorySelect">
+                                            <option value="rickshaw">Rickshaw</option>
+                                            <option value="fuel">Fuel</option>
+                                            <option value="water">Water</option>
+                                            <option value="materials">Materials</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpExpensePayerSelect">Paid By</label>
+                                        <select id="mpExpensePayerSelect">
+                                            <option value="member">Member (Personal Funds)</option>
+                                            <option value="business_cash">Business Cash (Cost Only)</option>
+                                            <option value="existing_loan">Existing Loan (Cost Only)</option>
+                                            <option value="mixed">Mixed Funding (Split)</option>
+                                        </select>
+                                    </div>
+                                    <div id="mpInlineBusinessAmountWrap" class="form-group"
+                                        style="margin-bottom: 0; display: none;">
+                                        <label for="mpExpenseBusinessAmountInput">Business Paid Portion (₹)</label>
+                                        <input type="number" id="mpExpenseBusinessAmountInput" step="0.01" min="0"
+                                            placeholder="0.00">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpExpenseTaskSelect">Linked Task (Optional)</label>
+                                        <select id="mpExpenseTaskSelect">
+                                            <option value="">None</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div
+                                    style="display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: end; margin-top: 1rem;">
+                                    <div class="form-group" style="margin-bottom: 0;">
+                                        <label for="mpNoteInput">Reference / Note (Optional)</label>
+                                        <input type="text" id="mpNoteInput"
+                                            placeholder="e.g., Fuel paid personally, UPI ref #1234">
+                                    </div>
+                                    <button type="submit" id="mpSubmitBtn" class="btn-primary"
+                                        style="min-width: 160px; height: 42px;">Save Transaction</button>
+                                </div>
+                                <div id="mpInlinePreviewBox"
+                                    style="display: none; margin-top: 0.75rem; padding: 0.65rem 0.85rem; border-radius: 6px; background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.25); font-size: 0.8rem; color: var(--text-primary);">
+                                </div>
+                                <small
+                                    style="display: block; margin-top: 0.75rem; color: var(--text-secondary); font-size: 0.78rem;">
+                                    For fuel, delivery charges, or materials, record only the portion paid from personal
+                                    funds. Spending previously lent business funds creates no second debt.
+                                </small>
+                            </form>
+                        </div>
+
+                        <div>
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.85rem;">
+                                <h3 style="margin: 0; color: var(--text-primary); font-size: 1.05rem;">Payment &amp;
+                                    Balance History</h3>
+                                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+                                    <div class="filter-group">
+                                        <span class="filter-label">Category:</span>
+                                        <select id="mpHistoryCategoryFilter" class="select-filter">
+                                            <option value="all">All</option>
+                                            <option value="wages">Wages</option>
+                                            <option value="expenses">Expenses</option>
+                                            <option value="loans">Loans</option>
+                                            <option value="reversals">Reversals</option>
+                                        </select>
+                                    </div>
+                                    <div class="filter-group">
+                                        <span class="filter-label">Method:</span>
+                                        <select id="mpHistoryMethodFilter" class="select-filter">
+                                            <option value="all">All Methods</option>
+                                            <option value="Cash">Cash</option>
+                                            <option value="UPI">UPI</option>
+                                            <option value="Bank Transfer">Bank Transfer</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="table-container">
+                                <table id="mpHistoryTable">
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th>
+                                            <th>Type</th>
+                                            <th>Method</th>
+                                            <th>Details &amp; Cleared Items</th>
+                                            <th>Before &rarr; Due</th>
+                                            <th>Amount (₹)</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="mpHistoryBody">
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div style="display: flex; justify-content: center; margin-top: 0.75rem;">
+                                <button type="button" id="mpHistoryLoadMoreBtn" class="btn-grid-action"
+                                    style="display: none;">Show More History</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            -->
         </div>
     </div>
 
@@ -627,6 +898,96 @@
         </div>
     </div>
 
+    <!-- Settlement Action Modal (Temporarily Commented Out)
+    <div id="settlementActionModal" class="modal" role="dialog" aria-modal="true"
+        aria-labelledby="settlementModalTitle">
+        <div class="modal-content settlement-light-dialog">
+            <span class="close-btn settlement-light-close" id="closeSettlementModalBtn" tabindex="0"
+                aria-label="Close dialog">&times;</span>
+            <h2 id="settlementModalTitle">Record Payment</h2>
+            <form id="settlementModalForm">
+                <div class="form-group">
+                    <label for="smKindSelect">Settlement Action</label>
+                    <select id="smKindSelect" required>
+                        <option value="wagePayment">Wage Payment</option>
+                        <option value="expensePayment">Expense Reimbursement</option>
+                        <option value="loanPayment">Loan Repayment</option>
+                        <option value="expense">Log Expense</option>
+                        <option value="loan">Record Member Loan</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="smAmountInput">Amount (₹)</label>
+                    <input type="number" id="smAmountInput" step="0.01" min="0.01" placeholder="0.00" required>
+                </div>
+                <div id="smTargetItemGroup" class="form-group" style="display: none;">
+                    <label for="smTargetItemSelect">Allocation Mode</label>
+                    <select id="smTargetItemSelect">
+                        <option value="">Oldest open items first (Auto)</option>
+                    </select>
+                </div>
+                <div id="smExpenseFields" style="display: none;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label for="smExpenseCategorySelect">Category</label>
+                            <select id="smExpenseCategorySelect">
+                                <option value="rickshaw">Rickshaw</option>
+                                <option value="fuel">Fuel</option>
+                                <option value="water">Water</option>
+                                <option value="materials">Materials</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="smExpensePayerSelect">Payer</label>
+                            <select id="smExpensePayerSelect">
+                                <option value="member">Member (Personal)</option>
+                                <option value="business_cash">Business Cash</option>
+                                <option value="existing_loan">Existing Loan</option>
+                                <option value="mixed">Mixed Funding</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="smBusinessAmountGroup" class="form-group" style="display: none;">
+                        <label for="smExpenseBusinessAmountInput">Business Cash Portion (₹)</label>
+                        <input type="number" id="smExpenseBusinessAmountInput" step="0.01" min="0" placeholder="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label for="smExpenseTaskSelect">Link Task (Optional)</label>
+                        <select id="smExpenseTaskSelect">
+                            <option value="">None</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="form-group">
+                        <label for="smDateInput">Effective Date</label>
+                        <input type="date" id="smDateInput" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="smMethodSelect">Method</label>
+                        <select id="smMethodSelect" required>
+                            <option value="Cash">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="smNoteInput">Reference / Note (Optional)</label>
+                    <input type="text" id="smNoteInput" placeholder="e.g., UPI Ref / Bill #">
+                </div>
+                <div id="smPreviewBox" class="settlement-preview-box"></div>
+                <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+                    <button type="submit" id="smSubmitBtn" class="settlement-save-btn">Save</button>
+                    <button type="button" id="smCancelBtn" class="settlement-cancel-btn">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    -->
+
     <!-- Alert Settings Modal -->
     <div id="notifModal" class="modal">
         <div class="modal-content">
@@ -660,7 +1021,6 @@
     <div id="toastContainer" class="toast-container"></div>
 
     <script src="script.js"></script>
-    <script src="chatbot.js"></script>
 </body>
 
 </html>
