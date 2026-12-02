@@ -1216,10 +1216,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function getTaskCalculatedCost(task) {
         let cost = parseFloat(task.calculatedCost);
         if (isNaN(cost)) {
-            if (task.wageCategory === 'production') {
-                const h = parseFloat(task.hours) || 0;
-                cost = h > 0 ? (h <= 4 ? 100 : 200) : 0;
-            }
+            if (task.wageCategory === 'production') cost = task.hours <= 4 ? 100 : 200;
             else if (task.wageCategory === 'delivery') cost = task.hasVehicle ? 150 : 50;
             else if (task.wageCategory === 'meeting') cost = parseFloat(task.commissionAmount) || 0;
             else cost = 0;
@@ -1312,129 +1309,51 @@ document.addEventListener('DOMContentLoaded', () => {
         return formatLocalIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
     }
 
-    // Helper: Collapse identical duplicate logs (e.g. accidental double-clicks or double-syncs)
-    // while keeping distinct tasks on the same day (different task name or hours).
+    // Helper: Preserve all saved tracker_tasks without collapsing or hiding entries
     function deduplicateTrackerTasks(tasks) {
-        const map = new Map();
-        tasks.forEach(task => {
-            const memberKey = (task.memberName || '').trim().toLowerCase();
-            const dateKey = getTaskLocalDateKey(task);
-            const catKey = (task.wageCategory || '').trim().toLowerCase();
-            const nameKey = (task.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-            const hoursKey = parseFloat(task.hours) || 0;
-            const vehicleKey = catKey === 'delivery' ? Boolean(task.hasVehicle) : false;
-            const commKey = catKey === 'meeting' ? (parseFloat(task.commissionAmount) || 0) : 0;
-
-            const sig = `${memberKey}|${dateKey}|${catKey}|${nameKey}|${hoursKey}|${vehicleKey}|${commKey}`;
-            if (!map.has(sig)) {
-                map.set(sig, task);
-            } else {
-                // Preserve 'paid' status if any duplicate copy was marked paid
-                const existing = map.get(sig);
-                if (existing.paymentStatus !== 'paid' && task.paymentStatus === 'paid') {
-                    map.set(sig, task);
-                }
-            }
-        });
-        return Array.from(map.values());
+        return Array.isArray(tasks) ? [...tasks] : [];
     }
 
-    // Helper: Aggregate Production hours per member per day before applying <=4h (₹100) vs >4h (₹200) flat rule
+    // Helper: Build 1-to-1 wage entries per task using each task's calculated wage (no collapsing)
     function buildWageEntries(tasks, membersList = trackerMembers) {
-        const deduped = deduplicateTrackerTasks(tasks);
-        const productionGroups = new Map();
         const entries = [];
 
-        deduped.forEach(task => {
+        (tasks || []).forEach(task => {
             const cat = (task.wageCategory || '').trim().toLowerCase();
             const resolved = resolveTaskMemberId(task, membersList);
-            const resolvedMemberKey = resolved.status === 'matched'
-                ? resolved.memberId
-                : `name:${(task.memberName || '').trim().toLowerCase()}`;
             const displayMemberName = resolved.status === 'matched'
                 ? getMemberDisplayNameById(resolved.memberId, membersList, task.memberName)
                 : task.memberName;
 
-            if (cat === 'production') {
-                const dateKey = getTaskLocalDateKey(task);
-                const groupKey = `${resolvedMemberKey}|${dateKey}`;
-                if (!productionGroups.has(groupKey)) {
-                    productionGroups.set(groupKey, []);
-                }
-                productionGroups.get(groupKey).push({ task, resolved, displayMemberName });
-            } else {
-                const cost = getTaskCalculatedCost(task);
-                const costPaise = rupeesToPaise(cost);
-                const isHistoricalPaid = task.paymentStatus === 'paid';
-                let breakdown = '';
-                if (cat === 'delivery') {
-                    breakdown = `Delivery (${task.hasVehicle ? 'With Vehicle ₹150' : 'No Vehicle ₹50'})`;
-                } else if (cat === 'meeting') {
-                    breakdown = `Meeting / Client (Commission ₹${task.commissionAmount || 0})`;
-                } else {
-                    breakdown = `Other work — ${task.name || ''}`.trim();
-                }
-
-                entries.push({
-                    taskIds: [task.id],
-                    resolvedMemberId: resolved.status === 'matched' ? resolved.memberId : null,
-                    resolutionStatus: resolved.status,
-                    dateStr: task.dateStr,
-                    localDateKey: getTaskLocalDateKey(task),
-                    _logicalDate: task._logicalDate,
-                    memberName: displayMemberName,
-                    rawMemberName: task.memberName,
-                    wageCategory: cat || 'others',
-                    hours: parseFloat(task.hours) || 0,
-                    effectiveCost: cost,
-                    effectiveCostPaise: costPaise,
-                    historicalPaidPaise: isHistoricalPaid ? costPaise : 0,
-                    paymentStatus: task.paymentStatus || 'pending',
-                    breakdown
-                });
-            }
-        });
-
-        productionGroups.forEach(groupItems => {
-            // Sort earliest created first within the day for deterministic display
-            const orderedItems = [...groupItems].sort((a, b) => (a.task.createdAt || 0) - (b.task.createdAt || 0));
-            const ordered = orderedItems.map(i => i.task);
-            const firstItem = orderedItems[0];
-            const totalHours = ordered.reduce((sum, t) => sum + (parseFloat(t.hours) || 0), 0);
-            const dailyWage = totalHours > 0 ? (totalHours <= 4 ? 100 : 200) : 0;
-            const dailyWagePaise = rupeesToPaise(dailyWage);
-            const paidTasks = ordered.filter(t => t.paymentStatus === 'paid');
-            const allPaid = ordered.length > 0 && paidTasks.length === ordered.length;
-            let historicalPaidPaise = 0;
-            if (paidTasks.length > 0) {
-                historicalPaidPaise = allPaid
-                    ? dailyWagePaise
-                    : Math.min(dailyWagePaise, paidTasks.reduce((s, t) => s + rupeesToPaise(getTaskCalculatedCost(t)), 0));
-            }
-
+            const cost = getTaskCalculatedCost(task);
+            const costPaise = rupeesToPaise(cost);
+            const isHistoricalPaid = task.paymentStatus === 'paid';
             let breakdown = '';
-            if (ordered.length === 1) {
-                breakdown = `${totalHours}h logged (${totalHours <= 4 ? '₹100 flat ≤4h' : '₹200 flat >4h'})`;
+            if (cat === 'production') {
+                breakdown = `${task.hours || 0}h logged (${(parseFloat(task.hours) || 0) <= 4 ? '₹100 flat ≤4h' : '₹200 flat >4h'})`;
+            } else if (cat === 'delivery') {
+                breakdown = `Delivery (${task.hasVehicle ? 'With Vehicle ₹150' : 'No Vehicle ₹50'})`;
+            } else if (cat === 'meeting') {
+                breakdown = `Meeting / Client (Commission ₹${task.commissionAmount || 0})`;
             } else {
-                const parts = ordered.map(t => `${parseFloat(t.hours) || 0}h`).join(' + ');
-                breakdown = `${totalHours}h total (${ordered.length} logs: ${parts} — ${totalHours <= 4 ? '₹100 flat ≤4h' : '₹200 flat >4h'})`;
+                breakdown = `Other work — ${task.name || ''}`.trim();
             }
 
             entries.push({
-                taskIds: ordered.map(t => t.id),
-                resolvedMemberId: firstItem.resolved.status === 'matched' ? firstItem.resolved.memberId : null,
-                resolutionStatus: firstItem.resolved.status,
-                dateStr: ordered[0].dateStr,
-                localDateKey: getTaskLocalDateKey(ordered[0]),
-                _logicalDate: ordered[0]._logicalDate,
-                memberName: firstItem.displayMemberName,
-                rawMemberName: ordered[0].memberName,
-                wageCategory: 'production',
-                hours: totalHours,
-                effectiveCost: dailyWage,
-                effectiveCostPaise: dailyWagePaise,
-                historicalPaidPaise,
-                paymentStatus: allPaid ? 'paid' : 'pending',
+                taskIds: [task.id],
+                resolvedMemberId: resolved.status === 'matched' ? resolved.memberId : null,
+                resolutionStatus: resolved.status,
+                dateStr: task.dateStr,
+                localDateKey: getTaskLocalDateKey(task),
+                _logicalDate: task._logicalDate,
+                memberName: displayMemberName,
+                rawMemberName: task.memberName,
+                wageCategory: cat || 'others',
+                hours: parseFloat(task.hours) || 0,
+                effectiveCost: cost,
+                effectiveCostPaise: costPaise,
+                historicalPaidPaise: isHistoricalPaid ? costPaise : 0,
+                paymentStatus: task.paymentStatus || 'pending',
                 breakdown
             });
         });
@@ -2720,7 +2639,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const tasksDisplay = document.getElementById('wagesTasksDisplay');
         const hoursDisplay = document.getElementById('wagesHoursDisplay');
         const hideZeroToggle = document.getElementById('wagesHideZeroToggle');
-        const hideZeroEntries = hideZeroToggle ? hideZeroToggle.checked : true;
+        const hideZeroEntries = hideZeroToggle ? hideZeroToggle.checked : false;
 
         if (!body) return;
         body.innerHTML = '';
@@ -2769,7 +2688,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (ambiguousNotice) {
             if (ambiguousTasks.length > 0) {
                 ambiguousNotice.style.display = 'block';
-                ambiguousNotice.innerHTML = `<strong>${ambiguousTasks.length} ambiguous legacy task record(s)</strong> match multiple members by display name and are excluded from individual settlements. Open <strong>Member Payments</strong> to identify the owner for each record individually.`;
+                ambiguousNotice.innerHTML = `<strong>${ambiguousTasks.length} ambiguous legacy task record(s)</strong> match multiple members by display name and are excluded from individual settlements until their owner is assigned.`;
             } else {
                 ambiguousNotice.style.display = 'none';
                 ambiguousNotice.innerHTML = '';
@@ -2798,7 +2717,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         allWageEntries.forEach(entry => {
             if (entry.resolvedMemberId && memberWages[entry.resolvedMemberId] !== undefined) {
-                memberWages[entry.resolvedMemberId].tasks += 1;
+                memberWages[entry.resolvedMemberId].tasks += (entry.taskIds ? entry.taskIds.length : 1);
                 memberWages[entry.resolvedMemberId].total += entry.effectiveCost;
             }
         });
@@ -3682,7 +3601,7 @@ document.addEventListener('DOMContentLoaded', () => {
             
             let calculatedCost = 0;
             if (wageCategory === 'production') {
-                calculatedCost = hours > 0 ? (hours <= 4 ? 100 : 200) : 0;
+                calculatedCost = hours <= 4 ? 100 : 200;
             } else if (wageCategory === 'delivery') {
                 calculatedCost = hasVehicle ? 150 : 50;
             } else if (wageCategory === 'meeting') {
